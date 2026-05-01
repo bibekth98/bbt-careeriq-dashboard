@@ -1,1 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BBT CareerIQ – Job Market Analytics Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:#07080f; --surface:#0e1018; --card:#13151f; --card2:#181a27;
+      --border:rgba(255,255,255,0.07); --accent:#6c63ff; --accent2:#00cfff;
+      --green:#22d3a5; --orange:#f97316; --pink:#e879f9; --gold:#fbbf24;
+      --text:#e8e8f0; --muted:#6b6b8a; --muted2:#3a3a56; --radius:14px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex}
 
+    .sidebar{width:230px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:24px 0;position:fixed;top:0;left:0;bottom:0;z-index:100}
+    .logo{display:flex;align-items:center;gap:10px;padding:0 20px 28px;border-bottom:1px solid var(--border);margin-bottom:16px}
+    .logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+    .logo-text{font-size:0.9rem;font-weight:700;line-height:1.2}
+    .logo-text span{color:var(--accent2)}
+    .nav-label{padding:0 20px 8px;font-size:0.65rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:10px 20px;font-size:0.85rem;font-weight:500;color:var(--muted);cursor:pointer;border-left:3px solid transparent;text-decoration:none;transition:all 0.15s}
+    .nav-item:hover{background:rgba(108,99,255,0.08);color:var(--text)}
+    .nav-item.active{background:rgba(108,99,255,0.12);color:var(--accent2);border-left-color:var(--accent)}
+    .nav-icon{font-size:1rem;width:20px;text-align:center}
+    .sidebar-footer{margin-top:auto;padding:16px 20px;border-top:1px solid var(--border)}
+    .update-badge{background:rgba(34,211,165,0.1);border:1px solid rgba(34,211,165,0.25);border-radius:99px;padding:6px 12px;font-size:0.72rem;color:var(--green);font-weight:600;display:flex;align-items:center;gap:6px}
+    .dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+
+    .main{margin-left:230px;flex:1;display:flex;flex-direction:column;min-height:100vh}
+    .topbar{position:sticky;top:0;z-index:50;background:rgba(7,8,15,0.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between}
+    .topbar-left h2{font-size:1.05rem;font-weight:700}
+    .topbar-left p{font-size:0.78rem;color:var(--muted);margin-top:1px}
+    .topbar-right{display:flex;align-items:center;gap:8px}
+    .filter-btn{padding:6px 14px;border-radius:8px;font-size:0.78rem;font-weight:600;border:1px solid var(--border);background:var(--card);color:var(--muted);cursor:pointer;transition:all 0.15s}
+    .filter-btn:hover{border-color:var(--accent);color:var(--text)}
+    .filter-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+    .page{padding:28px;display:none}
+    .page.active{display:block}
+
+    .kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+    .kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px;position:relative;overflow:hidden}
+    .kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+    .kpi.k1::before{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+    .kpi.k2::before{background:linear-gradient(90deg,var(--green),#059669)}
+    .kpi.k3::before{background:linear-gradient(90deg,var(--gold),var(--orange))}
+    .kpi.k4::before{background:linear-gradient(90deg,var(--pink),#a855f7)}
+    .kpi-icon{font-size:1.3rem;margin-bottom:10px}
+    .kpi-value{font-size:1.9rem;font-weight:800;line-height:1;margin-bottom:4px}
+    .kpi-label{font-size:0.75rem;color:var(--muted);font-weight:500}
+
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+    .grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
+    .grid-1-2{display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-bottom:16px}
+
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:22px}
+    .card-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px}
+    .card-head h3{font-size:0.9rem;font-weight:700}
+    .card-head p{font-size:0.72rem;color:var(--muted);margin-top:3px}
+    .chip{font-size:0.7rem;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap}
+    .chip-purple{background:rgba(108,99,255,0.15);color:#a5b4fc}
+    .chip-green{background:rgba(34,211,165,0.12);color:var(--green)}
+    .chip-blue{background:rgba(0,207,255,0.1);color:var(--accent2)}
+    .chip-orange{background:rgba(249,115,22,0.12);color:var(--orange)}
+    .chip-pink{background:rgba(232,121,249,0.12);color:var(--pink)}
+    canvas{max-width:100%}
+
+    .skill-list{display:flex;flex-direction:column;gap:12px}
+    .skill-meta{display:flex;justify-content:space-between;margin-bottom:5px;font-size:0.8rem}
+    .skill-name{font-weight:600}
+    .skill-pct{color:var(--muted);font-weight:700}
+    .skill-track{height:6px;background:var(--muted2);border-radius:99px;overflow:hidden}
+    .skill-fill{height:100%;border-radius:99px;transition:width 0.8s ease}
+
+    .role-table{width:100%;border-collapse:collapse;font-size:0.82rem}
+    .role-table th{text-align:left;padding:8px 10px;color:var(--muted);font-size:0.7rem;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;border-bottom:1px solid var(--border)}
+    .role-table td{padding:11px 10px;border-bottom:1px solid rgba(255,255,255,0.04);vertical-align:middle}
+    .role-name{font-weight:600}
+    .role-cat{font-size:0.7rem;color:var(--muted);margin-top:1px}
+    .demand-bar{width:80px;height:5px;background:var(--muted2);border-radius:99px;overflow:hidden;display:inline-block}
+    .demand-fill{height:100%;border-radius:99px}
+
+    .company-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+    .company-card{background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:14px 12px;text-align:center}
+    .company-logo{width:38px;height:38px;border-radius:10px;margin:0 auto 8px;font-size:1.2rem;display:flex;align-items:center;justify-content:center}
+    .company-name{font-size:0.75rem;font-weight:700;margin-bottom:3px}
+    .company-open{font-size:0.68rem;color:var(--muted)}
+
+    .location-list{display:flex;flex-direction:column;gap:10px}
+    .location-item{display:flex;align-items:center;gap:12px}
+    .location-rank{width:22px;font-size:0.75rem;color:var(--muted);font-weight:700;flex-shrink:0}
+    .location-info{flex:1}
+    .location-name-text{font-size:0.82rem;font-weight:600}
+    .location-track{height:4px;background:var(--muted2);border-radius:99px;margin-top:4px;overflow:hidden}
+    .location-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+    .location-count{font-size:0.75rem;font-weight:700;color:var(--accent2);white-space:nowrap}
+
+    .salary-row{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+    .salary-row:last-child{border-bottom:none}
+    .salary-icon{font-size:1.1rem;width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .salary-title{font-size:0.82rem;font-weight:600}
+    .salary-range{font-size:0.72rem;color:var(--muted);margin-top:1px}
+    .salary-mid{margin-left:auto;font-size:0.88rem;font-weight:800;color:var(--green);white-space:nowrap}
+
+    .path-cards{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+    .path-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;flex:1;min-width:180px;cursor:pointer}
+    .path-card.selected{border-color:var(--accent);background:rgba(108,99,255,0.08)}
+    .path-card-icon{font-size:1.5rem;margin-bottom:8px}
+    .path-card-title{font-size:0.88rem;font-weight:700;margin-bottom:4px}
+    .path-card-desc{font-size:0.73rem;color:var(--muted);line-height:1.5}
+    .path-section-title{font-size:0.75rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+    .timeline{position:relative;padding-left:28px}
+    .timeline::before{content:'';position:absolute;left:6px;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--accent),var(--accent2),var(--green))}
+    .timeline-item{position:relative;margin-bottom:20px}
+    .timeline-dot{position:absolute;left:-25px;top:4px;width:12px;height:12px;border-radius:50%;border:2px solid var(--bg)}
+    .timeline-year{font-size:0.7rem;font-weight:700;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px}
+    .timeline-role{font-size:0.88rem;font-weight:700;margin-bottom:3px}
+    .timeline-sal{font-size:0.78rem;color:var(--green);font-weight:600}
+
+    @media(max-width:1100px){.kpi-strip{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:768px){.sidebar{display:none}.main{margin-left:0}.kpi-strip{grid-template-columns:repeat(2,1fr)}.grid-2,.grid-2-1,.grid-1-2{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">📊</div>
+    <div class="logo-text">BBT <span>CareerIQ</span><br>
+      <small style="color:var(--muted);font-size:0.68rem;font-weight:500">Job Market Analytics</small>
+    </div>
+  </div>
+  <div class="nav-label">Navigation</div>
+  <a class="nav-item active" href="#" onclick="showPage('overview',this);return false"><span class="nav-icon">🏠</span> Overview</a>
+  <a class="nav-item" href="#" onclick="showPage('skills',this);return false"><span class="nav-icon">🧠</span> Skills Demand</a>
+  <a class="nav-item" href="#" onclick="showPage('salaries',this);return false"><span class="nav-icon">💰</span> Salary Intel</a>
+  <a class="nav-item" href="#" onclick="showPage('roles',this);return false"><span class="nav-icon">🎯</span> Top Roles</a>
+  <a class="nav-item" href="#" onclick="showPage('companies',this);return false"><span class="nav-icon">🏢</span> Companies</a>
+  <a class="nav-item" href="#" onclick="showPage('careers',this);return false"><span class="nav-icon">🛤️</span> Career Paths</a>
+  <div class="sidebar-footer"><div class="update-badge"><div class="dot"></div> Live Data · 2025</div></div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <h2 id="page-title">Market Overview</h2>
+      <p id="page-sub">Bachelor of Business & Technology Management · Australia</p>
+    </div>
+    <div class="topbar-right">
+      <button class="filter-btn active" onclick="setFilter(this,'au')">🇦🇺 Australia</button>
+      <button class="filter-btn" onclick="setFilter(this,'global')">🌏 Global</button>
+      <button class="filter-btn" onclick="setFilter(this,'remote')">💻 Remote</button>
+    </div>
+  </div>
+
+  <div class="page active" id="page-overview">
+    <div class="kpi-strip">
+      <div class="kpi k1"><div class="kpi-icon">💼</div><div class="kpi-value" id="kpi1">24,800</div><div class="kpi-label" id="kpi1l">Open Roles</div></div>
+      <div class="kpi k2"><div class="kpi-icon">📈</div><div class="kpi-value" id="kpi2">$87K</div><div class="kpi-label">Avg. Graduate Salary</div></div>
+      <div class="kpi k3"><div class="kpi-icon">⚡</div><div class="kpi-value" id="kpi3">94%</div><div class="kpi-label">Employment Rate</div></div>
+      <div class="kpi k4"><div class="kpi-icon">🕐</div><div class="kpi-value" id="kpi4">6.2 wks</div><div class="kpi-label">Avg. Time to Hire</div></div>
+    </div>
+    <div class="grid-2-1">
+      <div class="card"><div class="card-head"><div><h3>Job Posting Trends</h3><p>Monthly openings</p></div><span class="chip chip-green">Trending</span></div><div style="height:220px"><canvas id="trendChart"></canvas></div></div>
+      <div class="card"><div class="card-head"><div><h3>Top Industries</h3><p>Hiring share</p></div><span class="chip chip-purple">2025</span></div><div style="height:220px"><canvas id="industryChart"></canvas></div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-head"><div><h3>🔥 Fastest Growing Roles</h3><p>YoY growth</p></div></div><div class="skill-list" id="growingRoles"></div></div>
+      <div class="card"><div class="card-head"><div><h3>🗺️ Jobs by Location</h3><p id="locSub">Top hubs</p></div></div><div class="location-list" id="locationList"></div></div>
+    </div>
+  </div>
+
+  <div class="page" id="page-skills">
+    <div class="grid-1-2">
+      <div class="card"><div class="card-head"><div><h3>Technical Skills</h3><p>In demand in job ads</p></div><span class="chip chip-blue">Tech</span></div><div class="skill-list" id="techSkills"></div></div>
+      <div class="card"><div class="card-head"><div><h3>Skills Radar</h3><p>Demand vs graduate proficiency</p></div></div><div style="height:300px"><canvas id="skillRadar"></canvas></div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-head"><div><h3>Business Skills</h3><p>Strategic competencies</p></div><span class="chip chip-orange">Business</span></div><div class="skill-list" id="bizSkills"></div></div>
+      <div class="card"><div class="card-head"><div><h3>Emerging Skills</h3><p>Fast-rising requirements</p></div><span class="chip chip-pink">New</span></div><div class="skill-list" id="emergingSkills"></div></div>
+    </div>
+  </div>
+
+  <div class="page" id="page-salaries">
+    <div class="grid-2-1">
+      <div class="card"><div class="card-head"><div><h3>Salary by Role</h3><p id="salRoleSub">Min / Median / Max</p></div></div><div style="height:280px"><canvas id="salaryChart"></canvas></div></div>
+      <div class="card"><div class="card-head"><div><h3>Salary by Experience</h3><p>Career progression</p></div></div><div style="height:280px"><canvas id="expChart"></canvas></div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-head"><div><h3>💰 Salary Breakdown</h3><p>Negotiation reference</p></div></div><div id="salaryRows"></div></div>
+      <div class="card"><div class="card-head"><div><h3>Salary by Industry</h3><p id="salIndSub">Average total compensation</p></div></div><div style="height:280px"><canvas id="indSalChart"></canvas></div></div>
+    </div>
+  </div>
+
+  <div class="page" id="page-roles">
+    <div class="card">
+      <div class="card-head"><div><h3>🎯 Top Roles for BBT Graduates</h3><p>Ranked by demand and growth</p></div><span class="chip chip-purple">Live</span></div>
+      <table class="role-table" id="roleTable"></table>
+    </div>
+  </div>
+
+  <div class="page" id="page-companies">
+    <div class="kpi-strip">
+      <div class="kpi k1"><div class="kpi-icon">🏢</div><div class="kpi-value" id="ck1">4,200+</div><div class="kpi-label">Companies Hiring</div></div>
+      <div class="kpi k2"><div class="kpi-icon">🚀</div><div class="kpi-value" id="ck2">38%</div><div class="kpi-label">Offer Grad Programs</div></div>
+      <div class="kpi k3"><div class="kpi-icon">🌐</div><div class="kpi-value" id="ck3">62%</div><div class="kpi-label">Offer Hybrid/Remote</div></div>
+      <div class="kpi k4"><div class="kpi-icon">📚</div><div class="kpi-value" id="ck4">71%</div><div class="kpi-label">L&D Budget</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-head"><div><h3>🏆 Top Employers</h3><p>Where BBT grads land</p></div></div><div class="company-grid" id="companyGrid"></div></div>
+      <div class="card">
+        <div class="card-head"><div><h3>Employer Type</h3><p>Distribution</p></div></div>
+        <div style="height:220px"><canvas id="employerChart"></canvas></div>
+        <div style="margin-top:20px">
+          <div class="card-head" style="margin-bottom:12px"><div><h3>Company Size</h3><p>Preference split</p></div></div>
+          <div style="height:140px"><canvas id="companySizeChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-careers">
+    <div class="path-section-title">Choose your specialisation</div>
+    <div class="path-cards">
+      <div class="path-card selected" onclick="selectPath(this,'tech')"><div class="path-card-icon">💻</div><div class="path-card-title">Technology</div><div class="path-card-desc">Product, data, digital transformation</div></div>
+      <div class="path-card" onclick="selectPath(this,'biz')"><div class="path-card-icon">📊</div><div class="path-card-title">Business</div><div class="path-card-desc">Strategy, consulting, operations</div></div>
+      <div class="path-card" onclick="selectPath(this,'fin')"><div class="path-card-icon">🏦</div><div class="path-card-title">Finance</div><div class="path-card-desc">FinTech, risk, analytics</div></div>
+      <div class="path-card" onclick="selectPath(this,'startup')"><div class="path-card-icon">🚀</div><div class="path-card-title">Startup</div><div class="path-card-desc">Entrepreneurship, growth, venture</div></div>
+    </div>
+    <div class="grid-2-1">
+      <div class="card"><div class="card-head"><div><h3 id="pathTitle">Technology Career Timeline</h3><p>Typical progression</p></div></div><div class="timeline" id="pathTimeline"></div></div>
+      <div class="card"><div class="card-head"><div><h3>Salary Growth</h3><p id="pathSub">Career trajectory</p></div></div><div style="height:280px"><canvas id="pathSalaryChart"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  Chart.defaults.color = '#6b6b8a';
+  Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+  Chart.defaults.font.size = 11;
+
+  const C = { accent:'#6c63ff', accent2:'#00cfff', green:'#22d3a5', orange:'#f97316', pink:'#e879f9', gold:'#fbbf24', muted:'rgba(255,255,255,0.06)' };
+  const MONTHS = ['Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun'];
+
+  let currentRegion = 'au';
+  let currentPath = 'tech';
+
+  const PAGES = {
+    overview : { title:'Market Overview', sub:'Bachelor of Business & Technology Management' },
+    skills   : { title:'Skills Demand', sub:'What employers are looking for' },
+    salaries : { title:'Salary Intelligence', sub:'Compensation benchmarks' },
+    roles    : { title:'Top Roles', sub:'In-demand positions' },
+    companies: { title:'Company Landscape', sub:"Who's hiring and what they offer" },
+    careers  : { title:'Career Paths', sub:'Visualise your BBT journey' }
+  };
+
+  const DATA = {
+    au: {
+      meta:{sub:'Australia',curr:'AUD',sym:'$'},
+      overview:{
+        kpis:['24,800','$87K','94%','6.2 wks'], kpiLabel:'Open Roles (AU)', locSub:'Top Australian job hubs',
+        trends:{tech:[1800,1950,2100,2080,2250,2400,2600,2750,2900,3100,3250,3400],biz:[2200,2300,2400,2350,2500,2600,2800,2950,3050,3200,3350,3500],fin:[1200,1250,1300,1280,1400,1500,1550,1620,1700,1800,1880,1950]},
+        industries:[28,22,20,14,10,6],
+        growing:[['Digital Product Manager',84,C.accent],['Business Analyst',77,C.accent2],['Data Analyst',71,C.green],['IT Project Manager',68,C.orange],['Strategy Consultant',61,C.pink],['UX Researcher',55,C.gold]],
+        locations:[['Sydney, NSW',8400,100],['Melbourne, VIC',7200,86],['Brisbane, QLD',3100,37],['Perth, WA',2400,29],['Canberra, ACT',1900,23],['Adelaide, SA',1100,13]]
+      },
+      skills:{
+        tech:[['SQL / Data Analysis',91],['Excel & Power BI',88],['Python / R',72],['Tableau / Looker',67],['CRM Platforms',64],['Cloud (AWS/Azure)',58]],
+        biz:[['Stakeholder Management',94],['Strategic Thinking',90],['Project Management',87],['Financial Modelling',76],['Change Management',68]],
+        emerging:[['AI Prompt Engineering',78],['GenAI Tools',74],['Agile / SAFe',70],['ESG Reporting',61],['Cyber Awareness',55]],
+        radarEmp:[88,90,75,94,76,82,71], radarGrad:[62,70,60,78,65,66,45]
+      },
+      salaries:{
+        min:[90,75,85,72,70,100,88], med:[112,92,108,88,84,128,109], max:[140,110,130,105,100,155,130],
+        exp:[72,80,90,100,115,135,165], ind:[108,112,98,88,82,118,90],
+        rows:[['💻','Product Manager','$90K – $140K','$112K'],['📊','Business Analyst','$75K – $110K','$92K'],['🧠','Strategy Consultant','$85K – $130K','$108K'],['📉','Data Analyst','$72K – $105K','$88K'],['🌐','Digital Transformation Lead','$100K – $155K','$128K']]
+      },
+      roles:[
+        ['Product Manager','Tech / Strategy','$112K',94,'▲ 31%',C.accent],['Business Analyst','Consulting / IT','$92K',91,'▲ 24%',C.accent2],['Strategy Consultant','Professional Services','$108K',89,'▲ 18%',C.green],['Data & Insights Analyst','Analytics','$88K',87,'▲ 28%',C.green],['IT Project Manager','IT / Govt','$109K',85,'▲ 22%',C.accent],['UX Researcher','Design / Tech','$96K',80,'▲ 19%',C.pink],['Finance Analyst','Finance / FinTech','$84K',78,'▲ 12%',C.gold]
+      ],
+      companies:{
+        kpis:['4,200+','38%','62%','71%'],
+        list:[{n:'Deloitte',i:'🔵',c:'rgba(108,99,255,0.2)',o:142},{n:'Accenture',i:'🟣',c:'rgba(232,121,249,0.2)',o:118},{n:'PwC',i:'🔴',c:'rgba(249,115,22,0.2)',o:97},{n:'KPMG',i:'🟦',c:'rgba(0,207,255,0.2)',o:84},{n:'CBA',i:'💛',c:'rgba(251,191,36,0.2)',o:68},{n:'Atlassian',i:'🧩',c:'rgba(108,99,255,0.2)',o:39}],
+        employer:[26,22,18,15,12,7], size:[42,28,18,12]
+      },
+      careers:{
+        tech:{title:'Technology Career Timeline',timeline:[['Grad','Graduate Business Analyst','$70–78K'],['Year 2–3','Product Analyst','$85–95K'],['Year 4–5','Product Manager','$100–120K'],['Year 6–8','Senior PM','$130–155K'],['Year 9+','Director of Product','$160–220K']],salary:[70,90,110,140,175]},
+        biz:{title:'Business Career Timeline',timeline:[['Grad','Graduate Consultant','$72–80K'],['Year 2–3','Senior Analyst','$88–105K'],['Year 4–5','Manager','$110–135K'],['Year 6–8','Principal','$145–175K'],['Year 9+','Partner','$200K+']],salary:[75,96,120,158,210]},
+        fin:{title:'Finance Career Timeline',timeline:[['Grad','Graduate Finance Analyst','$68–76K'],['Year 2–3','Risk Analyst','$85–98K'],['Year 4–5','Finance Manager','$100–125K'],['Year 6–8','VP Finance','$130–160K'],['Year 9+','CFO','$170–250K']],salary:[72,92,112,145,200]},
+        startup:{title:'Startup Career Timeline',timeline:[['Grad','Operations Associate','$60–72K'],['Year 2–3','Growth Lead','$80–100K'],['Year 4–5','Co-founder / GM','$90–130K'],['Year 6–8','CEO','$120–180K'],['Year 9+','Founder/Investor','Variable']],salary:[65,90,110,148,185]}
+      }
+    },
+    global: {
+      meta:{sub:'Global Market',curr:'USD',sym:'$'},
+      overview:{
+        kpis:['412,500','$92K','91%','5.8 wks'], kpiLabel:'Open Roles (Global)', locSub:'Top global job hubs',
+        trends:{tech:[35000,38000,42000,41000,45000,48000,52000,55000,58000,62000,65000,68000],biz:[42000,44000,46000,45000,48000,50000,54000,57000,59000,62000,65000,68000],fin:[22000,23000,24000,23500,26000,28000,29000,31000,32000,34000,36000,38000]},
+        industries:[20,25,30,10,10,5],
+        growing:[['AI Product Manager',92,C.accent],['Data Scientist',85,C.green],['Cloud Consultant',81,C.accent2],['FinTech Analyst',75,C.gold],['Strategy Manager',66,C.pink],['Cyber Analyst',60,C.orange]],
+        locations:[['New York, USA',45000,100],['London, UK',38000,84],['Singapore',22000,48],['Toronto, CAN',18000,40],['Berlin, GER',15000,33],['Dubai, UAE',12000,26]]
+      },
+      skills:{
+        tech:[['Cloud Platforms',94],['SQL/Python',89],['Data Visualization',76],['CRM/ERP Systems',70],['API Integration',65],['Agile Tooling',60]],
+        biz:[['Cross-cultural Communication',92],['Global Strategy',88],['Project Governance',85],['Data-led Decisions',80],['P&L Management',70]],
+        emerging:[['LLM Integration',85],['AI Workflow Design',80],['ESG Strategy',75],['Remote Team Leadership',65],['Automation Mapping',60]],
+        radarEmp:[92,85,88,90,80,85,85], radarGrad:[65,75,65,80,70,60,55]
+      },
+      salaries:{
+        min:[100,85,95,80,85,115,95], med:[130,105,125,100,105,145,120], max:[170,135,160,125,135,185,155],
+        exp:[92,105,120,135,160,190,230], ind:[125,140,115,95,95,135,105],
+        rows:[['💻','Product Manager','$100K – $170K','$130K'],['📊','Business Analyst','$85K – $135K','$105K'],['🧠','Strategy Consultant','$95K – $160K','$125K'],['📉','Data Analyst','$80K – $125K','$100K'],['🌐','Digital Transformation Lead','$115K – $185K','$145K']]
+      },
+      roles:[
+        ['AI Product Manager','Tech','$145K',96,'▲ 45%',C.accent],['Data Scientist','Analytics','$130K',92,'▲ 35%',C.green],['Strategy Consultant','Global Consulting','$125K',88,'▲ 20%',C.pink],['Cloud Business Analyst','IT','$115K',85,'▲ 28%',C.accent2],['FinTech Manager','Finance','$120K',82,'▲ 25%',C.gold],['Digital Transformation Lead','Enterprise','$135K',80,'▲ 22%',C.orange],['Supply Chain Analyst','Logistics','$95K',75,'▲ 15%',C.green]
+      ],
+      companies:{
+        kpis:['32,500+','45%','70%','85%'],
+        list:[{n:'McKinsey',i:'⚫',c:'rgba(255,255,255,0.1)',o:850},{n:'Amazon',i:'📦',c:'rgba(251,191,36,0.2)',o:720},{n:'Microsoft',i:'🪟',c:'rgba(0,207,255,0.2)',o:640},{n:'JPMorgan',i:'🏦',c:'rgba(108,99,255,0.2)',o:510},{n:'Google',i:'🔍',c:'rgba(34,211,165,0.2)',o:480},{n:'Meta',i:'🌐',c:'rgba(249,115,22,0.2)',o:390}],
+        employer:[20,35,15,10,12,8], size:[60,20,10,10]
+      },
+      careers:{
+        tech:{title:'Global Technology Career Timeline',timeline:[['Grad','Global Analyst','$90–100K'],['Year 2–3','Product Manager','$120–140K'],['Year 4–5','Senior PM','$150–180K'],['Year 6–8','Director','$200–250K'],['Year 9+','VP Product','$300K+']],salary:[95,130,165,220,300]},
+        biz:{title:'Global Business Career Timeline',timeline:[['Grad','Associate','$95–105K'],['Year 2–3','Consultant','$130–150K'],['Year 4–5','Engagement Manager','$160–190K'],['Year 6–8','Associate Partner','$210–260K'],['Year 9+','Partner','$350K+']],salary:[100,140,175,235,350]},
+        fin:{title:'Global Finance Career Timeline',timeline:[['Grad','Investment Analyst','$100–115K'],['Year 2–3','Associate','$140–160K'],['Year 4–5','VP','$180–220K'],['Year 6–8','Executive Director','$250–300K'],['Year 9+','Managing Director','$400K+']],salary:[105,150,200,275,400]},
+        startup:{title:'Global Startup Career Timeline',timeline:[['Grad','Growth Analyst','$80–95K'],['Year 2–3','Head of Ops','$110–140K'],['Year 4–5','GM / Founder','$130–180K'],['Year 6–8','CEO','$180–250K'],['Year 9+','Exit/Investor','Variable']],salary:[85,125,155,210,280]}
+      }
+    },
+    remote: {
+      meta:{sub:'Remote / Work-from-Anywhere',curr:'USD',sym:'$'},
+      overview:{
+        kpis:['86,200','$85K','89%','4.5 wks'], kpiLabel:'Remote Roles', locSub:'Top remote hubs/timezones',
+        trends:{tech:[8000,8500,9200,9000,9800,10500,11500,12200,13000,14200,15000,16000],biz:[6000,6200,6500,6400,6800,7200,7800,8200,8600,9200,9800,10500],fin:[2000,2100,2200,2150,2400,2600,2800,3100,3300,3600,3900,4200]},
+        industries:[15,15,45,5,10,10],
+        growing:[['Remote Product Manager',95,C.accent],['Operations Manager',88,C.accent2],['Data Analyst',82,C.green],['Customer Success',75,C.pink],['Technical Writer',70,C.orange],['Community Manager',65,C.gold]],
+        locations:[['Anywhere (Global)',41000,100],['US Timezones',18000,43],['EU Timezones',14000,34],['APAC Timezones',8500,20],['UK Only',3200,7],['AU Only',1500,3]]
+      },
+      skills:{
+        tech:[['Async Tools (Git/Notion)',96],['SQL & Dashboards',88],['Cloud Basics',80],['No-code Automation',75],['CRM Administration',70],['Web Analytics',65]],
+        biz:[['Async Communication',98],['Self Management',95],['Process Documentation',90],['Remote Leadership',85],['Timezone Collaboration',80]],
+        emerging:[['AI Automation',85],['Virtual Collaboration',82],['Digital Security',75],['Remote Onboarding',70],['Team Wellbeing',60]],
+        radarEmp:[85,80,90,98,70,85,88], radarGrad:[70,65,75,80,60,60,65]
+      },
+      salaries:{
+        min:[80,70,75,65,65,90,75], med:[105,85,95,80,80,120,95], max:[140,110,125,105,100,160,125],
+        exp:[85,95,110,125,145,170,200], ind:[100,125,105,85,90,110,85],
+        rows:[['💻','Product Manager','$80K – $140K','$105K'],['📊','Business Analyst','$70K – $110K','$85K'],['🧠','Strategy Consultant','$75K – $125K','$95K'],['📉','Data Analyst','$65K – $105K','$80K'],['🌐','Digital Transformation Lead','$90K – $160K','$120K']]
+      },
+      roles:[
+        ['Product Manager','Tech','$105K',96,'▲ 38%',C.accent],['Data Analyst','Analytics','$80K',90,'▲ 32%',C.green],['Operations Manager','Startup','$95K',86,'▲ 28%',C.accent2],['Tech Consultant','IT Services','$100K',84,'▲ 24%',C.pink],['Customer Success Lead','SaaS','$85K',80,'▲ 20%',C.gold],['Marketing Analyst','E-com','$75K',75,'▲ 15%',C.orange],['Technical Writer','DevRel','$82K',70,'▲ 18%',C.green]
+      ],
+      companies:{
+        kpis:['12,800+','15%','100%','82%'],
+        list:[{n:'GitLab',i:'🦊',c:'rgba(249,115,22,0.2)',o:120},{n:'Automattic',i:'🅰️',c:'rgba(0,207,255,0.2)',o:95},{n:'Stripe',i:'💳',c:'rgba(108,99,255,0.2)',o:85},{n:'Shopify',i:'🛒',c:'rgba(34,211,165,0.2)',o:72},{n:'Airbnb',i:'🛍️',c:'rgba(232,121,249,0.2)',o:64},{n:'Deel',i:'💸',c:'rgba(108,99,255,0.2)',o:55}],
+        employer:[10,45,15,5,20,5], size:[15,35,30,20]
+      },
+      careers:{
+        tech:{title:'Remote Technology Career Timeline',timeline:[['Grad','Remote BA','$80–90K'],['Year 2–3','Product Manager','$100–120K'],['Year 4–5','Group PM','$130–160K'],['Year 6–8','Director of Product','$170–210K'],['Year 9+','Head of Remote','$220K+']],salary:[85,110,145,190,240]},
+        biz:{title:'Remote Business Career Timeline',timeline:[['Grad','Ops Analyst','$75–85K'],['Year 2–3','RevOps Manager','$95–115K'],['Year 4–5','Director of Ops','$125–150K'],['Year 6–8','VP Operations','$160–200K'],['Year 9+','COO','$220K+']],salary:[80,105,135,180,230]},
+        fin:{title:'Remote Finance Career Timeline',timeline:[['Grad','Finance Analyst','$75–85K'],['Year 2–3','Senior Analyst','$95–115K'],['Year 4–5','Finance Manager','$120–150K'],['Year 6–8','Head of Finance','$160–190K'],['Year 9+','Remote CFO','$200K+']],salary:[80,105,135,175,220]},
+        startup:{title:'Remote Startup Career Timeline',timeline:[['Grad','Founding Ops','$70–85K'],['Year 2–3','Growth Lead','$95–125K'],['Year 4–5','Remote GM','$130–170K'],['Year 6–8','Co-founder','$150–200K'],['Year 9+','Indie Hacker','Variable']],salary:[75,110,150,180,210]}
+      }
+    }
+  };
+
+  let chartTrend, chartIndustry, chartRadar, chartSalary, chartExp, chartInd, chartEmployer, chartSize, chartPath;
+
+  function makeGrad(ctx, c1) {
+    const g = ctx.createLinearGradient(0, 0, 0, 260);
+    g.addColorStop(0, c1 + '66'); g.addColorStop(1, c1 + '05'); return g;
+  }
+
+  function showPage(name, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    document.getElementById('page-title').textContent = PAGES[name].title;
+    document.getElementById('page-sub').textContent = `Bachelor of Business & Technology Management · ${name === 'overview' ? DATA[currentRegion].meta.sub : PAGES[name].sub}`;
+    el.classList.add('active');
+  }
+
+  function setFilter(btn, region) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentRegion = region;
+    renderAll();
+  }
+
+  function selectPath(el, path) {
+    document.querySelectorAll('.path-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    currentPath = path;
+    renderCareers();
+  }
+
+  function renderSkillBars(id, arr, gradient='linear-gradient(90deg,var(--accent),var(--accent2))') {
+    const el = document.getElementById(id);
+    el.innerHTML = arr.map(([n,p,c]) => `
+      <div>
+        <div class="skill-meta"><span class="skill-name">${n}</span><span class="skill-pct">${p}%</span></div>
+        <div class="skill-track"><div class="skill-fill" style="width:0;background:${c||gradient}" data-w="${p}%"></div></div>
+      </div>`).join('');
+    requestAnimationFrame(()=>el.querySelectorAll('.skill-fill').forEach(f=>f.style.width=f.dataset.w));
+  }
+
+  function renderOverview() {
+    const d = DATA[currentRegion].overview;
+    document.getElementById('kpi1').textContent = d.kpis[0];
+    document.getElementById('kpi2').textContent = d.kpis[1];
+    document.getElementById('kpi3').textContent = d.kpis[2];
+    document.getElementById('kpi4').textContent = d.kpis[3];
+    document.getElementById('kpi1l').textContent = d.kpiLabel;
+    document.getElementById('locSub').textContent = d.locSub;
+
+    renderSkillBars('growingRoles', d.growing, '');
+    document.getElementById('locationList').innerHTML = d.locations.map(([n,c,p],i)=>`
+      <div class="location-item">
+        <div class="location-rank">${i+1}</div>
+        <div class="location-info">
+          <div class="location-name-text">${n}</div>
+          <div class="location-track"><div class="location-fill" style="width:${p}%"></div></div>
+        </div>
+        <div class="location-count">${c.toLocaleString()}</div>
+      </div>`).join('');
+
+    chartTrend.data.datasets[0].data = d.trends.tech;
+    chartTrend.data.datasets[1].data = d.trends.biz;
+    chartTrend.data.datasets[2].data = d.trends.fin;
+    chartTrend.update();
+
+    chartIndustry.data.datasets[0].data = d.industries;
+    chartIndustry.update();
+  }
+
+  function renderSkills() {
+    const d = DATA[currentRegion].skills;
+    renderSkillBars('techSkills', d.tech);
+    renderSkillBars('bizSkills', d.biz, 'linear-gradient(90deg,#f97316,#fbbf24)');
+    renderSkillBars('emergingSkills', d.emerging, 'linear-gradient(90deg,#e879f9,#a855f7)');
+    chartRadar.data.datasets[0].data = d.radarEmp;
+    chartRadar.data.datasets[1].data = d.radarGrad;
+    chartRadar.update();
+  }
+
+  function renderSalaries() {
+    const d = DATA[currentRegion], s = d.salaries;
+    document.getElementById('salRoleSub').textContent = `Min / Median / Max (${d.meta.curr})`;
+    document.getElementById('salIndSub').textContent = `Average total compensation (${d.meta.curr})`;
+
+    chartSalary.data.datasets[0].data = s.min;
+    chartSalary.data.datasets[1].data = s.med;
+    chartSalary.data.datasets[2].data = s.max;
+    chartSalary.options.scales.y.ticks.callback = v => `${d.meta.sym}${v}K`;
+    chartSalary.update();
+
+    chartExp.data.datasets[0].data = s.exp;
+    chartExp.options.scales.y.ticks.callback = v => `${d.meta.sym}${v}K`;
+    chartExp.update();
+
+    chartInd.data.datasets[0].data = s.ind;
+    chartInd.options.scales.x.ticks.callback = v => `${d.meta.sym}${v}K`;
+    chartInd.update();
+
+    document.getElementById('salaryRows').innerHTML = s.rows.map(([i,t,r,m])=>`
+      <div class="salary-row">
+        <div class="salary-icon" style="background:rgba(108,99,255,0.15)">${i}</div>
+        <div><div class="salary-title">${t}</div><div class="salary-range">${r}</div></div>
+        <div class="salary-mid">${m}</div>
+      </div>`).join('');
+  }
+
+  function renderRoles() {
+    const rows = DATA[currentRegion].roles;
+    document.getElementById('roleTable').innerHTML = `
+      <thead><tr><th>#</th><th>Role</th><th>Avg. Salary</th><th>Opportunity Score</th><th>Growth</th></tr></thead>
+      <tbody>${rows.map(([r,c,s,score,g,col],i)=>`
+        <tr>
+          <td style="color:var(--muted);font-weight:700">${i+1}</td>
+          <td><div class="role-name">${r}</div><div class="role-cat">${c}</div></td>
+          <td style="font-weight:700;color:var(--green)">${s}</td>
+          <td><div style="display:flex;align-items:center;gap:8px"><div class="demand-bar"><div class="demand-fill" style="width:${score}%;background:${col}"></div></div><span style="font-size:0.78rem;font-weight:700">${score}</span></div></td>
+          <td style="color:var(--green);font-weight:700">${g}</td>
+        </tr>`).join('')}</tbody>`;
+  }
+
+  function renderCompanies() {
+    const d = DATA[currentRegion].companies;
+    document.getElementById('ck1').textContent = d.kpis[0];
+    document.getElementById('ck2').textContent = d.kpis[1];
+    document.getElementById('ck3').textContent = d.kpis[2];
+    document.getElementById('ck4').textContent = d.kpis[3];
+
+    document.getElementById('companyGrid').innerHTML = d.list.map(c=>`
+      <div class="company-card">
+        <div class="company-logo" style="background:${c.c}">${c.i}</div>
+        <div class="company-name">${c.n}</div>
+        <div class="company-open">${c.o} roles</div>
+      </div>`).join('');
+
+    chartEmployer.data.datasets[0].data = d.employer;
+    chartEmployer.update();
+    chartSize.data.datasets[0].data = d.size;
+    chartSize.update();
+  }
+
+  function renderCareers() {
+    const d = DATA[currentRegion], p = d.careers[currentPath];
+    document.getElementById('pathTitle').textContent = p.title;
+    document.getElementById('pathSub').textContent = `Career trajectory (${d.meta.curr})`;
+    document.getElementById('pathTimeline').innerHTML = p.timeline.map(([y,r,s])=>`
+      <div class="timeline-item">
+        <div class="timeline-dot" style="background:${C.accent}"></div>
+        <div class="timeline-year">${y}</div>
+        <div class="timeline-role">${r}</div>
+        <div class="timeline-sal">${s}</div>
+      </div>`).join('');
+    chartPath.data.datasets[0].data = p.salary;
+    chartPath.options.scales.y.ticks.callback = v => `${d.meta.sym}${v}K`;
+    chartPath.update();
+  }
+
+  function renderAll() {
+    renderOverview();
+    renderSkills();
+    renderSalaries();
+    renderRoles();
+    renderCompanies();
+    renderCareers();
+    const activePage = document.querySelector('.page.active').id.replace('page-','');
+    document.getElementById('page-sub').textContent = `Bachelor of Business & Technology Management · ${activePage === 'overview' ? DATA[currentRegion].meta.sub : PAGES[activePage].sub}`;
+  }
+
+  function initCharts() {
+    const tCtx = document.getElementById('trendChart').getContext('2d');
+    chartTrend = new Chart(tCtx, {
+      type:'line',
+      data:{labels:MONTHS,datasets:[
+          {label:'Tech Roles',data:[],borderColor:C.accent,backgroundColor:makeGrad(tCtx,C.accent),fill:true,tension:0.4,pointRadius:0},
+          {label:'Business Roles',data:[],borderColor:C.green,backgroundColor:makeGrad(tCtx,C.green),fill:true,tension:0.4,pointRadius:0},
+          {label:'Finance Roles',data:[],borderColor:C.gold,backgroundColor:makeGrad(tCtx,C.gold),fill:true,tension:0.4,pointRadius:0}
+        ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{grid:{color:C.muted}},y:{grid:{color:C.muted},ticks:{callback:v=>(v/1000).toFixed(1)+'K'}}}}
+    });
+
+    chartIndustry = new Chart(document.getElementById('industryChart'), {
+      type:'doughnut',
+      data:{labels:['Consulting','Finance/FinTech','Tech','Gov/Public','Retail/Ecom','Other'],datasets:[{data:[],backgroundColor:[C.accent,C.gold,C.accent2,C.green,C.pink,C.orange],borderColor:'transparent'}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right'}}}
+    });
+
+    chartRadar = new Chart(document.getElementById('skillRadar'), {
+      type:'radar',
+      data:{labels:['Data Analysis','Strategy','Tech Literacy','Communication','Finance','Leadership','AI/Automation'],datasets:[
+          {label:'Employer Demand',data:[],borderColor:C.accent2,backgroundColor:C.accent2+'22',borderWidth:2},
+          {label:'Avg. BBT Grad Level',data:[],borderColor:C.orange,backgroundColor:C.orange+'22',borderWidth:2}
+        ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{r:{grid:{color:C.muted},angleLines:{color:C.muted}}}}
+    });
+
+    chartSalary = new Chart(document.getElementById('salaryChart'), {
+      type:'bar',
+      data:{labels:['Product Mgr','Biz Analyst','Consultant','Data Analyst','Finance','Digital TL','IT PM'],datasets:[
+          {label:'Min',data:[],backgroundColor:C.muted,borderRadius:4},
+          {label:'Median',data:[],backgroundColor:C.accent,borderRadius:4},
+          {label:'Max',data:[],backgroundColor:C.accent2+'55',borderRadius:4}
+        ]},
+      options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{color:C.muted}},y:{grid:{color:C.muted},ticks:{callback:v=>'$'+v+'K'}}}}
+    });
+
+    const eCtx = document.getElementById('expChart').getContext('2d');
+    chartExp = new Chart(eCtx,{
+      type:'line',
+      data:{labels:['Grad','1 yr','2 yrs','3 yrs','5 yrs','7 yrs','10 yrs'],datasets:[{label:'Avg. Salary',data:[],borderColor:C.green,backgroundColor:makeGrad(eCtx,C.green),fill:true,tension:0.4}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.muted}},y:{grid:{color:C.muted},ticks:{callback:v=>'$'+v+'K'}}}}
+    });
+
+    chartInd = new Chart(document.getElementById('indSalChart'),{
+      type:'bar',
+      data:{labels:['Consulting','Tech','Finance','Gov','Retail','FinTech','Healthcare'],datasets:[{data:[],backgroundColor:[C.accent,C.accent2,C.gold,C.green,C.orange,C.pink,'#94a3b8'],borderRadius:6}]},
+      options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:C.muted},ticks:{callback:v=>'$'+v+'K'}},y:{grid:{color:C.muted}}}}
+    });
+
+    chartEmployer = new Chart(document.getElementById('employerChart'),{
+      type:'doughnut',
+      data:{labels:['Big Consulting','Tech','Banks/Finance','Government','Startups','Other'],datasets:[{data:[],backgroundColor:[C.accent,C.accent2,C.gold,C.green,C.pink,C.orange],borderColor:'transparent'}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}
+    });
+
+    chartSize = new Chart(document.getElementById('companySizeChart'),{
+      type:'bar',
+      data:{labels:['Enterprise','Mid','SME','Startup'],datasets:[{data:[],backgroundColor:[C.accent,C.accent2,C.green,C.pink],borderRadius:6}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.muted}},y:{grid:{color:C.muted},ticks:{callback:v=>v+'%'}}}}
+    });
+
+    const pCtx = document.getElementById('pathSalaryChart').getContext('2d');
+    chartPath = new Chart(pCtx,{
+      type:'line',
+      data:{labels:['Grad','~2 yrs','~4 yrs','~7 yrs','~10 yrs'],datasets:[{label:'Salary',data:[],borderColor:C.accent,backgroundColor:makeGrad(pCtx,C.accent),fill:true,tension:0.4}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.muted}},y:{grid:{color:C.muted},ticks:{callback:v=>'$'+v+'K'}}}}
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    initCharts();
+    renderAll();
+  });
+</script>
+</body>
+</html>
